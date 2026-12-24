@@ -73,7 +73,7 @@ export function isGardenState(value: unknown): value is GardenState {
 export function plant(species: SpeciesId): GardenState {
   return {
     species, spot: 'bright', day: 0, water: 45, health: 80, growth: 0,
-    note: 'Your seed is in the soil. Pick a spot, check the water, then press Next day.',
+    note: 'Pick a good spot, check the water, then press Next day.',
   };
 }
 
@@ -123,7 +123,7 @@ export function nextDay(g: GardenState): GardenState {
   }
   const next = { ...g, day: g.day + 1, water, health: between(health, 0, 100), growth: between(growth, 0, 100) };
   const now = stageOf(next);
-  if (now === 'gone') note = `${note} Your plant has died, and that is how gardeners learn. It will feed the soil for the next one.`;
+  if (now === 'gone') note = `${note} Your plant has died. It will feed the soil for the next one.`;
   if (now === 'finished') note = kind.finish;
   return { ...next, note };
 }

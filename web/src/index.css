@@ -2,6 +2,9 @@
 @source "../node_modules/@freeappstore/sdk/dist";
 @source "../../node_modules/@freeappstore/sdk/dist";
 
+/* A phone on its side: hardly any height. */
+@custom-variant short (@media (max-height: 499px) and (orientation: landscape));
+
 @theme inline {
   --color-paper: var(--paper);
   --color-paper-deep: var(--paper-deep, var(--paper));
@@ -205,6 +208,11 @@
   --art-sand: #a98c5b;
 }
 
+/* The smallest phones, upright: a little smaller, so each screen still fits without scrolling. */
+@media (max-height: 519px) and (orientation: portrait) {
+  :root { font-size: 87.5%; }
+}
+
 /* Shell text preferences scale rem-based typography without blocking zoom. */
 :root[data-text="lg"] { font-size: 112.5%; }
 :root[data-text="sm"] { font-size: 87.5%; }
@@ -228,8 +236,8 @@ h3 {
   font-family: var(--font-display);
 }
 html { overflow-wrap: anywhere; }
-/* No bottom inset: the Shell pads the bottom itself (its status bar, or the frame). */
-body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+/* Only the top: the Shell pads its own sides and bottom, and padding both leaves a double gap beside the notch. */
+body { padding-top: env(safe-area-inset-top); }
 img, video, canvas { max-width: 100%; }
 
 }

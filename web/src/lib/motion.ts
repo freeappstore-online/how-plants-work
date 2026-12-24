@@ -29,6 +29,13 @@ export function useClock(running = true) {
   return time;
 }
 
+/** Adds up `rate` per second, so a change of speed never makes moving things jump. */
+export function useFlow(rate: number) {
+  const [flow, setFlow] = useState(0);
+  useFrames(rate > 0 && !prefersCalm(), (dt) => setFlow((f) => f + dt * rate));
+  return flow;
+}
+
 /** Eases towards `target`; jumps there when less motion is asked for. */
 export function useEased(target: number, speed = 3) {
   const [value, setValue] = useState(target);

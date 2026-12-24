@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Sun } from '../art/parts';
-import { Button, LabFrame, Pick, Report } from '../ui';
+import { Pick } from '../ui';
+import { LabFrame } from './LabFrame';
 import type { LabProps } from './types';
 
 type Place = 'desert' | 'pond' | 'forest' | 'mountain';
@@ -8,13 +9,13 @@ type Leaves = 'spines' | 'pads' | 'huge' | 'fuzzy';
 type Stem = 'fat' | 'bendy' | 'climber' | 'cushion';
 
 const PLACES: { id: Place; name: string; about: string; leaves: Leaves; stem: Stem; win: string; leafHint: string; stemHint: string }[] = [
-  { id: 'desert', name: 'Desert', about: 'Hot, bright and dry. It may not rain for months, and thirsty animals want a drink.', leaves: 'spines', stem: 'fat', win: 'You built a cactus! The fat stem stores water and makes the food. The spines guard it.', leafHint: 'Those leaves would lose too much water here.', stemHint: 'Where will this plant keep water for the dry months?' },
-  { id: 'pond', name: 'Pond', about: 'Lots of water, but it is dark at the bottom and the mud has hardly any air.', leaves: 'pads', stem: 'bendy', win: 'You built a water lily! The pads float in the sun, and air travels down the stem to the roots.', leafHint: 'These leaves need to sit on top of the water to catch the sun.', stemHint: 'The stem has to reach the top, sway with the water and carry air down.' },
-  { id: 'forest', name: 'Rainforest', about: 'It rains most days. Tall trees block the sun, so the ground is dim.', leaves: 'huge', stem: 'climber', win: 'You built a jungle climber! Big leaves catch dim light, and pointed tips drip the rain away.', leafHint: 'It is dim and very wet. These leaves need to catch more light and shed the rain.', stemHint: 'The light is high up. How could it get there by using a tree?' },
-  { id: 'mountain', name: 'Snowy mountain', about: 'Freezing wind, thin soil and a very short summer.', leaves: 'fuzzy', stem: 'cushion', win: 'You built a cushion plant! Hugging the ground keeps it out of the wind, and fuzz holds in warmth.', leafHint: 'These leaves would freeze or tear in the icy wind.', stemHint: 'Tall plants get battered here. How could it hide from the wind?' },
+  { id: 'desert', name: 'Desert', about: 'Hot, bright and dry. It may not rain for months, and thirsty animals want a drink.', leaves: 'spines', stem: 'fat', win: 'You built a cactus! The fat stem stores water and makes the food. The spines guard it.', leafHint: 'Those leaves lose too much water.', stemHint: 'Where will it store water?' },
+  { id: 'pond', name: 'Pond', about: 'Lots of water, but it is dark at the bottom and the mud has hardly any air.', leaves: 'pads', stem: 'bendy', win: 'You built a water lily! The pads float in the sun, and air travels down the stem to the roots.', leafHint: 'The leaves must sit on top to catch the sun.', stemHint: 'The stem must sway and carry air down.' },
+  { id: 'forest', name: 'Rainforest', about: 'It rains most days. Tall trees block the sun, so the ground is dim.', leaves: 'huge', stem: 'climber', win: 'You built a jungle climber! Big leaves catch dim light, and pointed tips drip the rain away.', leafHint: 'The leaves must catch dim light and shed rain.', stemHint: 'How could a tree help it get up to the light?' },
+  { id: 'mountain', name: 'Mountain', about: 'Snow, freezing wind, thin soil and a very short summer.', leaves: 'fuzzy', stem: 'cushion', win: 'You built a cushion plant! Hugging the ground keeps it out of the wind, and fuzz holds in warmth.', leafHint: 'Those leaves would freeze or tear.', stemHint: 'How could it hide from the wind?' },
 ];
-const LEAVES: { id: Leaves; name: string }[] = [{ id: 'spines', name: 'Sharp spines' }, { id: 'pads', name: 'Floating pads' }, { id: 'huge', name: 'Huge with drip tips' }, { id: 'fuzzy', name: 'Small and fuzzy' }];
-const STEMS: { id: Stem; name: string }[] = [{ id: 'fat', name: 'Fat and juicy' }, { id: 'bendy', name: 'Long, bendy, airy' }, { id: 'climber', name: 'Climbing' }, { id: 'cushion', name: 'Low cushion' }];
+const LEAVES: { id: Leaves; name: string }[] = [{ id: 'spines', name: 'Spines' }, { id: 'pads', name: 'Pads' }, { id: 'huge', name: 'Huge' }, { id: 'fuzzy', name: 'Fuzzy' }];
+const STEMS: { id: Stem; name: string }[] = [{ id: 'fat', name: 'Juicy' }, { id: 'bendy', name: 'Bendy' }, { id: 'climber', name: 'Climber' }, { id: 'cushion', name: 'Cushion' }];
 
 /** Where leaves join each stem: x, y, angle. */
 const JOINTS: Record<Stem, [number, number, number][]> = {
@@ -53,15 +54,24 @@ export function BuilderLab(props: LabProps) {
   const [leaves, setLeaves] = useState<Leaves>('huge');
   const [stem, setStem] = useState<Stem>('bendy');
   const [checked, setChecked] = useState(false);
+  const [touched, setTouched] = useState(false);
   const [built, setBuilt] = useState<Place[]>([]);
   const place = PLACES.find((p) => p.id === at)!;
   const leafOk = leaves === place.leaves;
   const stemOk = stem === place.stem;
   const alive = checked && leafOk && stemOk;
-  const choose = (change: () => void) => { change(); setChecked(false); };
-  const check = () => {
+  const go = (to: Place) => {
+    setAt(to);
+    setChecked(false);
+    setTouched(true);
+  };
+  /** Every change is tried out at once. */
+  const grow = (leaf: Leaves, body: Stem) => {
+    setLeaves(leaf);
+    setStem(body);
     setChecked(true);
-    if (leafOk && stemOk && !built.includes(at)) setBuilt([...built, at]);
+    setTouched(true);
+    if (leaf === place.leaves && body === place.stem && !built.includes(at)) setBuilt([...built, at]);
   };
   const next = PLACES.find((p) => p.id !== at && !built.includes(p.id));
 
@@ -73,8 +83,12 @@ export function BuilderLab(props: LabProps) {
     <LabFrame
       {...props}
       title="Plant builder"
-      mission="Every place on Earth is hard for plants in its own way. Build one that can live in each of these four."
-      found={built.length === PLACES.length}
+      mission="Every place is hard for plants in its own way. Pick leaves and a stem that can live in each of these four."
+      ratio={360 / 300}
+      said={touched ? text : null}
+      tone={alive ? 'good' : checked ? 'oops' : 'plain'}
+      won={built.length === PLACES.length}
+      action={alive && next ? { label: `Go to the ${next.name.toLowerCase()}`, onClick: () => go(next.id) } : null}
       facts={[
         'Plants have features that suit the place they live. These are called adaptations.',
         'They were not chosen by the plant. Over many, many generations, the ones that suited the place left more seeds.',
@@ -83,20 +97,16 @@ export function BuilderLab(props: LabProps) {
       ]}
       question={{ id: 'build', ask: 'Why does a cactus have a fat stem?', options: ['To store water', 'To look scary', 'To catch the wind'], why: 'When it does rain, the stem swells up with water that lasts through the dry months.' }}
       scene={
-        <svg viewBox="0 0 360 300" className="block h-auto w-full" role="img" aria-label={`A plant with ${LEAVES.find((l) => l.id === leaves)!.name.toLowerCase()} leaves and a ${STEMS.find((s) => s.id === stem)!.name.toLowerCase()} stem in the ${place.name.toLowerCase()}`}>
+        <svg viewBox="0 0 360 300" className="block size-full" role="img" aria-label={`A plant with ${LEAVES.find((l) => l.id === leaves)!.name.toLowerCase()} leaves and a ${STEMS.find((s) => s.id === stem)!.name.toLowerCase()} stem in the ${place.name.toLowerCase()}`}>
           <PlaceArt place={at} />
           <StemArt stem={stem} />
           <LeavesArt leaves={leaves} stem={stem} />
         </svg>
       }
     >
-      <Pick pairs label={`Place (${built.length} of ${PLACES.length} built)`} value={at} options={PLACES.map((p) => ({ id: p.id, name: built.includes(p.id) ? `${p.name} ✓` : p.name }))} onPick={(id) => choose(() => setAt(id))} />
-      <Report tone={alive ? 'good' : checked ? 'oops' : 'plain'}>{text}</Report>
-      <Pick pairs label="Leaves" value={leaves} options={LEAVES} onPick={(id) => choose(() => setLeaves(id))} />
-      <Pick pairs label="Stem" value={stem} options={STEMS} onPick={(id) => choose(() => setStem(id))} />
-      <div className="flex flex-wrap gap-2">
-        {alive && next ? <Button onClick={() => choose(() => setAt(next.id))}>Go to the {next.name.toLowerCase()}</Button> : <Button onClick={check} disabled={alive}>Test my plant</Button>}
-      </div>
+      <Pick label={`Place (${built.length} of ${PLACES.length} built)`} value={at} options={PLACES.map((p) => ({ id: p.id, name: p.name, done: built.includes(p.id) }))} onPick={go} />
+      <Pick showLabel label="Leaves" value={leaves} options={LEAVES} onPick={(id) => grow(id, stem)} />
+      <Pick showLabel label="Stem" value={stem} options={STEMS} onPick={(id) => grow(leaves, id)} />
     </LabFrame>
   );
 }

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Cloud, Leaf, Sky } from '../art/parts';
 import { useEased } from '../lib/motion';
-import { Button, LabFrame, Report } from '../ui';
+import { Button } from '../ui';
+import { LabFrame } from './LabFrame';
 import type { LabProps } from './types';
 
 type Way = 'wind' | 'fur' | 'tummy' | 'water' | 'pop';
@@ -9,7 +10,7 @@ const WAYS: { id: Way; name: string; no: string }[] = [
   { id: 'wind', name: 'Float on the wind', no: 'It has nothing to catch the wind.' },
   { id: 'fur', name: 'Cling to fur', no: 'It has no hooks to hold on with.' },
   { id: 'tummy', name: 'Ride in a bird', no: 'A bird would not find that a tasty snack.' },
-  { id: 'water', name: 'Sail on the sea', no: 'It is not built for a long trip in salty water.' },
+  { id: 'water', name: 'Sail on the sea', no: 'Salty sea water would ruin it.' },
   { id: 'pop', name: 'Pop out of a pod', no: 'It has no springy pod to fling it.' },
 ];
 const SEEDS: { id: string; name: string; clue: string; way: Way; yes: string }[] = [
@@ -62,10 +63,10 @@ export function TravelLab(props: LabProps) {
   const [sent, setSent] = useState<string[]>([]);
   const [flying, setFlying] = useState(false);
   const [wrong, setWrong] = useState<Way[]>([]);
-  const [everWon, setEverWon] = useState(false);
   const index = Math.min(sent.length - (flying ? 1 : 0), SEEDS.length - 1);
   const seed = SEEDS[index]!;
-  const t = useEased(flying ? 1 : 0, 1.4);
+  // Back to the start at once for the next seed, or a quick answer would begin half way.
+  const t = useEased(flying ? 1 : 0, flying ? 1.4 : 1000);
   const lastOne = sent.length === SEEDS.length;
 
   const send = (way: Way) => {
@@ -77,7 +78,6 @@ export function TravelLab(props: LabProps) {
     const next = [...sent, seed.id];
     setSent(next);
     setFlying(true);
-    if (next.length === SEEDS.length) setEverWon(true);
   };
   const nextSeed = () => {
     if (lastOne) setSent([]);
@@ -93,16 +93,19 @@ export function TravelLab(props: LabProps) {
   }[seed.way];
   const [dx, dy, turn] = flying ? path : [0, 0, 0];
 
-  let text = seed.clue;
+  let text = index === 0 ? `How does this seed travel? ${seed.clue}` : seed.clue;
   if (flying) text = `${seed.yes}${lastOne ? ' All five seeds have found new homes!' : ''}`;
-  else if (wrong.length) text = `${WAYS.find((w) => w.id === wrong.at(-1))!.no} Look again: ${seed.clue.charAt(0).toLowerCase()}${seed.clue.slice(1)}`;
+  else if (wrong.length) text = `${WAYS.find((w) => w.id === wrong.at(-1))!.no} ${seed.clue}`;
 
   return (
     <LabFrame
       {...props}
       title="Seed travel"
-      mission="Seeds need to move away from their parent, or they fight for light and water. Work out how each one travels."
-      found={everWon}
+      mission="Seeds must leave their parent to find their own light and water. Work out how each one travels."
+      ratio={360 / 280}
+      said={text}
+      tone={flying ? 'good' : wrong.length ? 'oops' : 'plain'}
+      won={flying && lastOne}
       facts={[
         'The shape of a seed or fruit is a clue to how it travels.',
         'Wind, water, animals and popping pods all spread seeds.',
@@ -111,7 +114,8 @@ export function TravelLab(props: LabProps) {
       ]}
       question={{ id: 'travel', ask: 'You find a seed with a thin, papery wing. How does it probably travel?', options: ['On the wind', 'Inside a bird', 'By sea'], why: 'Maple and sycamore seeds have wings, and they spin through the air like tiny helicopters.' }}
       scene={
-        <svg viewBox="0 0 360 280" className="block h-auto w-full" role="img" aria-label={`${seed.name}. ${seed.clue}`}>
+        <>
+        <svg viewBox="0 0 360 280" className="block size-full" role="img" aria-label={`${seed.name}. ${seed.clue}`}>
           <Sky height={280} />
           <Cloud x={70} y={50} /><Cloud x={300} y={40} s={0.8} />
           <path d="M0 208Q100 180 200 204T360 196V280H0Z" className="fill-leaf-soft" />
@@ -132,15 +136,17 @@ export function TravelLab(props: LabProps) {
           {flying && seed.way === 'pop' ? [0.5, 0.75, 1, 1.2].map((far, i) => <ellipse key={far} cx={110 + t * far * 180} cy={126 - Math.sin(t * Math.PI) * (110 - i * 14) + t * (112 + i * 6)} rx="9" ry="8" className="fill-seed stroke-seed-deep" strokeWidth="2" />) : null}
           {flying && seed.way === 'wind' ? [80, 120, 170].map((y) => <path key={y} d={`M${40 + t * 60} ${y}h70q14 0 12-11q-5-8-12-2`} className="fill-none stroke-stone" strokeWidth="3" strokeLinecap="round" />) : null}
         </svg>
+        <p className="absolute top-1.5 left-1.5 m-0 rounded-lg bg-paper/90 px-2.5 py-0.5 text-[0.95rem] font-bold">{seed.name} <span className="font-normal text-muted">{index + 1} of {SEEDS.length}</span></p>
+        </>
       }
     >
-      <p className="m-0 text-lg font-bold">{seed.name} <span className="text-base font-normal text-muted">seed {index + 1} of {SEEDS.length}</span></p>
-      <Report tone={flying ? 'good' : wrong.length ? 'oops' : 'plain'}>{text}</Report>
-      {flying ? <div><Button onClick={nextSeed}>{lastOne ? 'Play again' : 'Next seed'}</Button></div> : (
-        <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2 min-[560px]:grid-cols-1 lg:grid-cols-2">
+      {/* The choices keep their place while a seed travels, so the picture does not change size. */}
+      <div className="relative">
+        <div className={`grid grid-cols-2 gap-1.5 short:grid-cols-3 ${flying ? 'invisible' : ''}`}>
           {WAYS.map((way) => <Button key={way.id} tone="plain" disabled={wrong.includes(way.id)} onClick={() => send(way.id)}>{way.name}</Button>)}
         </div>
-      )}
+        {flying ? <div className="absolute inset-0 flex items-center justify-center"><Button tone={lastOne ? 'plain' : 'main'} className="min-h-12 px-8 text-lg" onClick={nextSeed}>{lastOne ? 'Play again' : 'Next seed'}</Button></div> : null}
+      </div>
     </LabFrame>
   );
 }

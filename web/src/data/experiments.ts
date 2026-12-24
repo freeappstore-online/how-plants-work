@@ -21,7 +21,7 @@ export const EXPERIMENTS: Experiment[] = [
     need: ['A fresh green leaf', 'A clear bowl of water', 'A small stone', 'A sunny spot'],
     steps: ['Pick one leaf, after asking if you may.', 'Put it under the water and hold it down with the stone.', 'Leave the bowl in bright light for an hour.', 'Look closely with a magnifying glass if you have one.'],
     look: 'Are there tiny silver bubbles on the leaf? Try another bowl in a dark cupboard. Does that leaf have as many?',
-    why: 'In the light, the leaf keeps making sugar and lets out oxygen, which shows up as bubbles. Some bubbles are just air from the water, so compare the two bowls.',
+    why: 'In the light, the leaf makes sugar and lets out oxygen, which shows up as bubbles. Some are just air from the water, so compare the two bowls.',
     care: 'Ask a grown-up which leaves are safe to touch. Never use a magnifying glass to look at the sun, and do not leave it in sunlight.',
   },
   {

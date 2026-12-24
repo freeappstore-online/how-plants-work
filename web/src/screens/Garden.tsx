@@ -1,13 +1,14 @@
 import { PageHeader } from '@freeappstore/sdk/ui';
+import { useState } from 'react';
 import { GardenPlant } from '../art/GardenPlant';
 import { Cloud, Pot, Sun } from '../art/parts';
-import { addWater, type GardenState, nextDay, plant, SPECIES, speciesOf, type Spot, stageOf } from '../lib/garden';
+import { addWater, type GardenState, nextDay, plant, SPECIES, type SpeciesId, speciesOf, type Spot, stageOf } from '../lib/garden';
 import { useEased } from '../lib/motion';
-import { addTo, updateProgress, useProgress } from '../lib/progress';
-import { Button, Pick, ReadAloud, Report } from '../ui';
+import { addTo, setBed, useProgress } from '../lib/progress';
+import { TopBar } from '../topbar';
+import { Button, Fit, Pick, Say, Screen, Split } from '../ui';
 
 const SPOTS: { id: Spot; name: string }[] = [{ id: 'sunny', name: 'Full sun' }, { id: 'bright', name: 'Some sun' }, { id: 'shady', name: 'Shade' }];
-const setGarden = (garden: GardenState | null) => updateProgress((p) => ({ ...p, garden }));
 
 function waterWord(water: number) {
   if (water < 12) return 'bone dry';
@@ -22,14 +23,14 @@ function Scene({ garden }: { garden: GardenState }) {
   const droop = useEased(stage === 'gone' ? 1 : Math.max(0, (60 - garden.health) / 60), 3);
   const shade = garden.spot === 'shady';
   return (
-    <svg viewBox="0 0 360 310" className="block h-auto w-full" role="img" aria-label={`${speciesOf(garden.species).name}, day ${garden.day}. Soil is ${waterWord(garden.water)}.`}>
+    <svg viewBox="0 0 360 310" className="block size-full" role="img" aria-label={`${speciesOf(garden.species).name}, day ${garden.day}. Soil is ${waterWord(garden.water)}.`}>
       <rect width="360" height="310" className={shade ? 'fill-air-low' : 'fill-air'} />
       {garden.spot === 'sunny' ? <Sun x={62} y={56} r={26} /> : null}
       {garden.spot === 'bright' ? <><Sun x={62} y={56} r={22} /><Cloud x={84} y={68} s={0.9} /></> : null}
       {shade ? <path d="M0 0H360V44Q322 74 284 46T200 52T118 44T44 54T0 48Z" className="fill-leaf-deep" /> : null}
       <path d="M0 262H360V310H0Z" className="fill-clay-deep" opacity="0.5" />
       <g transform="translate(180 208)">
-        <GardenPlant kind={garden.species} grown={Math.min(stage === 'finished' ? 1 : 0.995, grown)} droop={droop} pale={stage === 'gone' || (shade && !speciesOf(garden.species).spots.includes('shady'))} />
+        <GardenPlant kind={garden.species} grown={stage === 'finished' ? 1 : Math.min(0.995, grown)} droop={droop} pale={stage === 'gone' || (shade && !speciesOf(garden.species).spots.includes('shady'))} />
       </g>
       <Pot x={180} y={210} w={104} h={74} />
       <ellipse cx="180" cy="208" rx="52" ry="7" className={garden.water > 35 ? 'fill-soil-deep' : 'fill-soil-soft'} />
@@ -38,92 +39,91 @@ function Scene({ garden }: { garden: GardenState }) {
   );
 }
 
+function Meter({ name, value, word, bar }: { name: string; value: number; word: string; bar: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[0.95rem] leading-tight font-bold">{name}</dt>
+      <dd aria-hidden="true" className="m-0"><svg viewBox="0 0 100 8" preserveAspectRatio="none" className="block h-2 w-full rounded-full"><rect width="100" height="8" className="fill-line" /><rect width={value} height="8" className={bar} /></svg></dd>
+      <dd className="m-0 text-sm leading-tight text-muted">{word}</dd>
+    </div>
+  );
+}
+
 export function Garden() {
   const { value } = useProgress();
-  const garden = value.garden;
-  const start = (id: (typeof SPECIES)[number]['id']) => setGarden(plant(id));
+  const beds = value.beds ?? [];
+  const [open, setOpen] = useState<SpeciesId | null>(null);
+  const garden = beds.find((b) => b.species === open);
 
-  if (!garden) {
+  if (!garden)
     return (
-      <div className="mx-auto w-full max-w-4xl px-3 py-3 sm:px-6 lg:py-6">
+      <Screen>
         <PageHeader title="Garden" />
-        <p className="m-0 mb-4 text-lg font-bold">Pick a plant to grow. Each one likes different things, so watch it closely.</p>
-        <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 min-[700px]:grid-cols-4">
-          {SPECIES.map((s) => (
-            <li key={s.id}>
-              <button type="button" onClick={() => start(s.id)} className="flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl border-2 border-line bg-paper p-0 text-left text-ink hover:border-accent">
-                <svg viewBox="-80 -172 160 190" className="block h-auto w-full bg-air" aria-hidden="true"><GardenPlant kind={s.id} grown={1} droop={0} pale={false} /><rect x="-80" y="0" width="160" height="18" className="fill-soil" /></svg>
-                <span className="p-3">
-                  <span className="block text-lg font-bold">{s.name}</span>
-                  <span className="block text-base leading-snug text-muted">{s.likes}</span>
-                  {value.seeds.includes(s.id) ? <span className="mt-1 block text-base font-bold text-success">Grown!</span> : null}
-                </span>
-              </button>
-            </li>
-          ))}
+        <TopBar title="Pick a plant to grow" />
+        <ul className="m-0 grid flex-1 list-none grid-cols-2 grid-rows-2 gap-2 p-0 landscape:grid-cols-4 landscape:grid-rows-1 lg:max-h-[30rem] lg:gap-4">
+          {SPECIES.map((s) => {
+            const bed = beds.find((b) => b.species === s.id);
+            const stage = bed ? stageOf(bed) : null;
+            return (
+              <li key={s.id} className="flex">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!bed) setBed(plant(s.id));
+                    setOpen(s.id);
+                  }}
+                  className="flex w-full cursor-pointer flex-col overflow-hidden rounded-2xl border-2 border-line bg-paper p-0 text-left text-ink select-none hover:border-accent active:bg-panel"
+                >
+                  <span className="relative block min-h-20 w-full flex-1 bg-air">
+                    <svg viewBox="-80 -186 160 204" preserveAspectRatio="xMidYMax meet" className="absolute inset-0 size-full" aria-hidden="true"><GardenPlant kind={s.id} grown={bed && stage !== 'finished' ? Math.max(0.12, Math.min(0.995, bed.growth / 100)) : 1} droop={stage === 'gone' ? 1 : 0} pale={stage === 'gone'} /><rect x="-400" y="0" width="800" height="18" className="fill-soil" /></svg>
+                  </span>
+                  <span className="block px-3 py-1.5 short:px-2 short:py-0.5">
+                    <span className="block text-lg leading-tight font-bold">{s.name}{value.seeds.includes(s.id) ? <span className="text-success"> ✓<span className="sr-only"> grown</span></span> : null}</span>
+                    <span className="block min-h-[2.4em] text-[0.95rem] leading-tight text-muted">{!bed ? s.likes : stage === 'finished' ? 'Fully grown' : stage === 'gone' ? 'Died. Try again' : `Day ${bed.day}. Keep growing`}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
-      </div>
+      </Screen>
     );
-  }
 
   const kind = speciesOf(garden.species);
   const stage = stageOf(garden);
   const over = stage === 'finished' || stage === 'gone';
   const step = () => {
     const next = nextDay(garden);
-    setGarden(next);
+    setBed(next);
     if (stageOf(next) === 'finished') addTo('seeds', garden.species);
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-3 py-3 sm:px-6 lg:py-6">
-      <PageHeader title="Garden" />
-      <div className="grid gap-4 min-[560px]:grid-cols-2 min-[560px]:gap-5">
-        <div className="min-[560px]:sticky min-[560px]:top-[61px] min-[560px]:self-start">
-          <div className="overflow-hidden rounded-2xl border-2 border-line"><Scene garden={garden} /></div>
-        </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="m-0 text-2xl font-bold">{kind.name}, day {garden.day}</h2>
-              <p className="m-0 text-base text-muted">Likes: {kind.likes.toLowerCase()}</p>
-            </div>
-            <ReadAloud text={garden.note} label="Read what happened" />
+    <Screen>
+      <h1 tabIndex={-1} data-fas-page-heading="" className="sr-only m-0 text-2xl font-bold outline-none lg:not-sr-only">{kind.name}, day {garden.day}</h1>
+      <TopBar title={`${kind.name}, day ${garden.day}`} back={{ label: 'All plants', onClick: () => setOpen(null) }} />
+      <Split picture={<Fit ratio={360 / 310}><Scene garden={garden} /></Fit>}>
+        <dl className="m-0 grid grid-cols-3 gap-3">
+          <Meter name="Water" value={garden.water} word={waterWord(garden.water)} bar="fill-water" />
+          <Meter name="Health" value={garden.health} word={garden.health >= 70 ? 'strong' : garden.health >= 35 ? 'struggling' : garden.health > 0 ? 'very weak' : 'gone'} bar="fill-leaf" />
+          <Meter name="Growth" value={garden.growth} word={`${Math.round(garden.growth)} of 100`} bar="fill-petal" />
+        </dl>
+        <Say text={garden.day === 0 ? `${garden.note} It likes: ${kind.likes.toLowerCase()}.` : stage === 'finished' ? `${garden.note} ${kind.fact}` : garden.note} tone={stage === 'finished' ? 'good' : stage === 'gone' || garden.health < 50 ? 'oops' : 'plain'} />
+        {over ? (
+          <div className="grid grid-cols-2 gap-2">
+            <Button tone="plain" onClick={() => setBed(plant(garden.species))}>Grow it again</Button>
+            <Button onClick={() => setOpen(null)}>All plants</Button>
           </div>
-          <dl className="m-0 flex flex-col gap-2">
-            {[
-              { name: 'Water', value: garden.water, word: waterWord(garden.water), bar: 'fill-water' },
-              { name: 'Health', value: garden.health, word: garden.health >= 70 ? 'strong' : garden.health >= 35 ? 'struggling' : garden.health > 0 ? 'very weak' : 'gone', bar: 'fill-leaf' },
-              { name: 'Growth', value: garden.growth, word: `${Math.round(garden.growth)} of 100`, bar: 'fill-petal' },
-            ].map((m) => (
-              <div key={m.name} className="grid grid-cols-[4.5rem_1fr_6rem] items-center gap-2 text-base">
-                <dt className="font-bold">{m.name}</dt>
-                <dd aria-hidden="true" className="m-0"><svg viewBox="0 0 100 8" preserveAspectRatio="none" className="block h-3 w-full rounded-full"><rect width="100" height="8" className="fill-line" /><rect width={m.value} height="8" className={m.bar} /></svg></dd>
-                <dd className="m-0 text-muted">{m.word}</dd>
-              </div>
-            ))}
-          </dl>
-          <Report tone={stage === 'finished' ? 'good' : stage === 'gone' || garden.health < 50 ? 'oops' : 'plain'}>{garden.note}</Report>
-          {over ? (
-            <>
-              {stage === 'finished' ? <p className="m-0 text-base leading-snug"><strong>Did you know?</strong> {kind.fact}</p> : null}
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={() => setGarden(null)}>Choose another plant</Button>
-                <Button tone="plain" onClick={() => start(garden.species)}>Grow this one again</Button>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="grid grid-cols-2 gap-2">
-                <Button tone="plain" disabled={garden.water >= 100} onClick={() => setGarden(addWater(garden))}>Add water</Button>
-                <Button onClick={step}>Next day</Button>
-              </div>
-              <Pick label="Where it lives" value={garden.spot} options={SPOTS} onPick={(spot) => setGarden({ ...garden, spot })} />
-              <div><Button tone="plain" onClick={() => setGarden(null)}>Choose another plant</Button></div>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+        ) : (
+          <div className="flex flex-wrap gap-2 short:gap-1.5">
+            <Pick label="Where it lives" value={garden.spot} options={SPOTS} onPick={(spot) => setBed({ ...garden, spot })} />
+            <div className="flex flex-auto gap-2 short:gap-1.5">
+              <Button className="flex-1 whitespace-nowrap" tone="plain" disabled={garden.water >= 100} onClick={() => setBed(addWater(garden))}>Add water</Button>
+              <Button className="flex-1 whitespace-nowrap" onClick={step}>Next day</Button>
+            </div>
+          </div>
+        )}
+      </Split>
+    </Screen>
   );
 }

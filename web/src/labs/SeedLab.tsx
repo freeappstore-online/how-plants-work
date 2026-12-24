@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Cloud, Drop, Leaf, Sky, Soil, Sun } from '../art/parts';
 import { useEased } from '../lib/motion';
-import { Button, LabFrame, Report } from '../ui';
+import { Button } from '../ui';
+import { LabFrame } from './LabFrame';
 import type { LabProps } from './types';
 
 type Need = 'water' | 'air' | 'warmth' | 'light';
 type Setup = Record<Need, boolean>;
 const NEEDS: { id: Need; name: string; on: string; off: string }[] = [
   { id: 'water', name: 'Water', on: 'damp soil', off: 'dry soil' },
-  { id: 'air', name: 'Air', on: 'crumbly soil', off: 'flooded, no air' },
+  { id: 'air', name: 'Air', on: 'crumbly soil', off: 'flooded' },
   { id: 'warmth', name: 'Warmth', on: 'cosy', off: 'fridge cold' },
   { id: 'light', name: 'Light', on: 'sunny', off: 'dark cupboard' },
 ];
@@ -24,22 +25,24 @@ export function seedResult(s: Setup): { sprouts: boolean; text: string } {
 export function SeedLab(props: LabProps) {
   const [setup, setSetup] = useState<Setup>({ water: false, air: true, warmth: false, light: true });
   const [tries, setTries] = useState<{ setup: Setup; sprouts: boolean }[]>([]);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
   const last = tries[0];
   const grown = useEased(last?.sprouts ? 1 : 0, 1.6);
-  const [found, setFound] = useState(false);
 
   const wait = () => {
     const result = seedResult(setup);
     setTries([{ setup, sprouts: result.sprouts }, ...tries].slice(0, 5));
     setMessage(result.text);
-    if (result.sprouts && !setup.light) setFound(true);
   };
   const flip = (id: Need) => {
-    setSetup({ ...setup, [id]: !setup[id] });
+    const next = { ...setup, [id]: !setup[id] };
+    // Flooded soil is wet, and dry soil has air in it.
+    if (id === 'air' && !next.air) next.water = true;
+    if (id === 'water' && !next.water) next.air = true;
+    setSetup(next);
     // A new test needs a new seed.
     if (last?.sprouts) setTries([{ ...last, sprouts: false }, ...tries]);
-    setMessage('');
+    setMessage('Now wait a week to see what happens.');
   };
   const root = Math.min(1, grown * 2);
   const shoot = Math.max(0, grown * 2 - 1);
@@ -49,7 +52,10 @@ export function SeedLab(props: LabProps) {
       {...props}
       title="Wake the seed"
       mission="This bean is asleep. Find out which things it must have to wake up. One of them is a trick!"
-      found={found}
+      ratio={360 / 300}
+      said={message}
+      tone={last?.sprouts ? 'good' : message?.startsWith('Nothing') ? 'oops' : 'plain'}
+      won={!!last?.sprouts && !last.setup.light}
       facts={[
         'A bean seed needs water, air and warmth to wake up. This is called germination.',
         'It does not need light yet, because food is stored inside the seed.',
@@ -58,7 +64,7 @@ export function SeedLab(props: LabProps) {
       ]}
       question={{ id: 'seed', ask: 'Which part of a bean comes out of the seed first?', options: ['The root', 'The leaves', 'The flower'], why: 'The root goes down first, so the baby plant can drink and hold on.' }}
       scene={
-        <svg viewBox="0 0 360 300" className="block h-auto w-full" role="img" aria-label={`A bean seed in ${setup.water ? 'damp' : 'dry'} soil. ${grown > 0.5 ? 'It has sprouted.' : 'It is asleep.'}`}>
+        <svg viewBox="0 0 360 300" className="block size-full" role="img" aria-label={`A bean seed in ${setup.water ? 'damp' : 'dry'} soil. ${grown > 0.5 ? 'It has sprouted.' : 'It is asleep.'}`}>
           <Sky height={130} className={setup.light ? 'fill-air' : 'fill-night'} />
           {setup.light ? <><Sun x={300} y={46} r={20} /><Cloud x={92} y={46} s={0.8} /></> : null}
           <Soil top={118} height={300} />
@@ -83,7 +89,7 @@ export function SeedLab(props: LabProps) {
         </svg>
       }
     >
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-1.5 short:grid-cols-4">
         {NEEDS.map((need) => (
           <button
             key={need.id}
@@ -91,20 +97,19 @@ export function SeedLab(props: LabProps) {
             role="switch"
             aria-checked={setup[need.id]}
             onClick={() => flip(need.id)}
-            className={`flex min-h-14 cursor-pointer items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 text-left ${setup[need.id] ? 'border-accent bg-accent-soft' : 'border-line bg-paper'}`}
+            className={`flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-xl border-2 px-3 py-0.5 text-left leading-tight text-ink select-none short:px-2 ${setup[need.id] ? 'border-accent bg-accent-soft' : 'border-line bg-paper active:bg-panel'}`}
           >
             <span className="min-w-0">
               <span className="block text-base font-bold">{need.name}</span>
               <span className="block text-sm text-muted">{setup[need.id] ? need.on : need.off}</span>
             </span>
-            <span aria-hidden="true" className={`flex h-6 w-10 shrink-0 rounded-full p-1 ${setup[need.id] ? 'justify-end bg-accent' : 'justify-start bg-line-strong'}`}>
+            <span aria-hidden="true" className={`flex h-6 w-10 shrink-0 rounded-full p-1 short:hidden ${setup[need.id] ? 'justify-end bg-accent' : 'justify-start bg-line-strong'}`}>
               <span className="size-4 rounded-full bg-paper" />
             </span>
           </button>
         ))}
       </div>
       <Button onClick={wait}>Wait one week</Button>
-      <Report tone={message ? (last?.sprouts ? 'good' : 'oops') : 'plain'}>{message || 'Set the switches, then wait a week to see what happens.'}</Report>
     </LabFrame>
   );
 }

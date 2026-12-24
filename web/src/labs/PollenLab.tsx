@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Bee, Bloom, Cloud, Leaf, Sky } from '../art/parts';
 import { useClock, useEased } from '../lib/motion';
 import { BEST_FLIGHTS, FLOWERS, fly, flowerOf, type Trip } from '../lib/pollen';
-import { Button, LabFrame, Report } from '../ui';
+import { Button } from '../ui';
+import { LabFrame } from './LabFrame';
 import type { LabProps } from './types';
 
 const NAME = { rose: 'pink', yellow: 'yellow' };
@@ -10,9 +11,8 @@ const START: Trip = { at: null, done: [], flights: 0 };
 
 export function PollenLab(props: LabProps) {
   const [trip, setTrip] = useState<Trip>(START);
-  const [message, setMessage] = useState('Tap a flower to send the bee there.');
+  const [message, setMessage] = useState<string | null>(null);
   const [good, setGood] = useState(true);
-  const [everWon, setEverWon] = useState(false);
   const time = useClock();
   const here = flowerOf(trip.at);
   const x = useEased(here ? here.x + 4 : 30, 4);
@@ -20,7 +20,11 @@ export function PollenLab(props: LabProps) {
   const won = trip.done.length === FLOWERS.length;
 
   const visit = (id: string) => {
-    if (won || trip.at === id) return;
+    if (won) return;
+    if (trip.at === id) {
+      setMessage('The bee is already on this flower. It has to fly to another one.');
+      return;
+    }
     const from = here;
     const to = flowerOf(id)!;
     const next = fly(trip, id);
@@ -28,7 +32,6 @@ export function PollenLab(props: LabProps) {
     setTrip(next);
     setGood(worked || !from || from.kind === to.kind);
     if (next.done.length === FLOWERS.length) {
-      setEverWon(true);
       setMessage(next.flights === BEST_FLIGHTS ? `Every flower is making seeds, in ${next.flights} flights. That is the fewest possible!` : `Every flower is making seeds! You used ${next.flights} flights. Can you do it in ${BEST_FLIGHTS}?`);
     } else if (worked) setMessage(`It worked! ${NAME[to.kind] === 'pink' ? 'Pink' : 'Yellow'} pollen from another plant landed here. Now this flower can make seeds.`);
     else if (!from) setMessage('The bee sips sweet nectar and gets dusty with pollen. Where should it go next?');
@@ -40,8 +43,11 @@ export function PollenLab(props: LabProps) {
     <LabFrame
       {...props}
       title="Pollen delivery"
-      mission="Flowers cannot walk to each other, so a bee does the travelling. Help every flower make seeds."
-      found={everWon}
+      mission="Flowers cannot walk, so a bee carries their pollen. Tap a flower to fly there. Help them all make seeds."
+      ratio={360 / 300}
+      said={message}
+      tone={!good ? 'oops' : trip.done.length ? 'good' : 'plain'}
+      won={won}
       facts={[
         'Pollen is a fine dust made by flowers. A flower needs some to make seeds.',
         'Pollen only works on the same kind of plant.',
@@ -51,8 +57,8 @@ export function PollenLab(props: LabProps) {
       ]}
       question={{ id: 'pollen', ask: 'Why do many flowers have bright petals and sweet nectar?', options: ['To bring animals that carry pollen', 'To keep the plant warm', 'To scare bees away'], why: 'The animals get a snack, and the plant gets its pollen carried.' }}
       scene={
-        <div className="relative">
-          <svg viewBox="0 0 360 300" className="block h-auto w-full" aria-hidden="true">
+        <>
+          <svg viewBox="0 0 360 300" className="block size-full" aria-hidden="true">
             <Sky height={300} />
             <Cloud x={270} y={40} />
             <Cloud x={120} y={34} s={0.7} />
@@ -90,15 +96,15 @@ export function PollenLab(props: LabProps) {
               style={{ left: `${(f.x / 360) * 100}%`, top: `${(f.y / 300) * 100}%` }}
             />
           ))}
-        </div>
+        </>
       }
     >
-      <div className="grid grid-cols-2 gap-2 text-center">
-        <p className="m-0 rounded-xl bg-panel p-2 text-sm text-muted">Making seeds<strong className="block text-xl text-ink">{trip.done.length} of {FLOWERS.length}</strong></p>
-        <p className="m-0 rounded-xl bg-panel p-2 text-sm text-muted">Flights<strong className="block text-xl text-ink">{trip.flights}</strong></p>
+      <div className="flex items-center gap-3">
+        <p className="m-0 flex-1 rounded-xl bg-panel px-3 py-1 text-[0.95rem] leading-snug text-muted">
+          Making seeds <strong className="text-ink">{trip.done.length} of {FLOWERS.length}</strong><br />Flights <strong className="text-ink">{trip.flights}</strong>
+        </p>
+        <Button className="flex-1" tone="plain" onClick={() => { setTrip(START); setGood(true); setMessage(null); }}>Start again</Button>
       </div>
-      <Report tone={!good ? 'oops' : trip.done.length ? 'good' : 'plain'}>{message}</Report>
-      <div><Button tone="plain" onClick={() => { setTrip(START); setGood(true); setMessage('Tap a flower to send the bee there.'); }}>Start again</Button></div>
     </LabFrame>
   );
 }

@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { type PointerEvent, useState } from 'react';
 import { Leaf, Sun } from '../art/parts';
 import { FLOOR, growTip, reachedLight, SEEDLING, SHELVES, type Tip } from '../lib/chase';
 import { useFrames } from '../lib/motion';
-import { Button, LabFrame, Report } from '../ui';
+import { Button } from '../ui';
+import { LabFrame } from './LabFrame';
 import type { LabProps } from './types';
 
 export function LightLab(props: LabProps) {
@@ -11,7 +12,6 @@ export function LightLab(props: LabProps) {
   const [trail, setTrail] = useState<Tip[]>([{ x: 180, y: FLOOR }, SEEDLING]);
   const tip = trail.at(-1)!;
   const won = reachedLight(tip);
-  const [everWon, setEverWon] = useState(false);
 
   useFrames(growing && !won, (seconds) => {
     const next = growTip(tip, lamp, seconds);
@@ -19,18 +19,22 @@ export function LightLab(props: LabProps) {
     // Keep a bend point every few pixels, and slide the tip in between.
     const far = Math.hypot(next.x - anchor.x, next.y - anchor.y) > 7;
     setTrail(far ? [...trail, next] : [...trail.slice(0, -1), next]);
-    if (reachedLight(next)) {
-      setEverWon(true);
-      setGrowing(false);
-    }
+    if (reachedLight(next)) setGrowing(false);
   });
   const restart = () => {
     setTrail([{ x: 180, y: FLOOR }, SEEDLING]);
     setGrowing(false);
   };
+  /** Drag the lamp itself, anywhere on the picture. */
+  const drag = (e: PointerEvent<SVGSVGElement>) => {
+    if (e.type === 'pointerdown') e.currentTarget.setPointerCapture(e.pointerId);
+    else if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    setLamp(Math.round(Math.max(30, Math.min(330, ((e.clientX - box.left) / box.width) * 360)) / 5) * 5);
+  };
   const pull = Math.max(-1, Math.min(1, (lamp - tip.x) / 40));
-  const stuck = SHELVES.some((s) => Math.abs(tip.y - s.y - 8) < 0.6);
-  let text = 'Press Start growing, then slide the lamp. The bean bends to follow it.';
+  const stuck = SHELVES.some((s) => Math.abs(tip.y - s.y - 8) < 0.6 && (tip.x < s.gap[0] || tip.x > s.gap[1]));
+  let text: string | null = trail.length > 2 ? 'Paused. Press Keep growing when you are ready.' : null;
   if (won) text = 'You led the bean to the top! It had no eyes and no muscles. It bent by growing.';
   else if (stuck) text = 'Bump! Glass lets light through but not a stem. Slide the lamp over the gap.';
   else if (growing) text = Math.abs(pull) < 0.2 ? 'The light is right above, so both sides grow the same and the stem goes straight up.' : `Light from the ${pull > 0 ? 'right' : 'left'}. The shady side grows longer, so the stem bends to the light.`;
@@ -42,8 +46,11 @@ export function LightLab(props: LabProps) {
     <LabFrame
       {...props}
       title="Chase the light"
-      mission="This bean lives in a box with glass shelves. Slide the lamp to lead it through every gap to the top."
-      found={everWon}
+      mission="Press Start growing, then drag the lamp. Lead the bean through every gap in the glass, up to the top."
+      ratio={360 / 330}
+      said={text}
+      tone={won ? 'good' : stuck ? 'oops' : 'plain'}
+      won={won}
       facts={[
         'Plants grow towards light. This is called phototropism.',
         'A growing signal called auxin gathers on the shady side of the stem.',
@@ -52,7 +59,8 @@ export function LightLab(props: LabProps) {
       ]}
       question={{ id: 'light', ask: 'A plant on a windowsill leans to the window. Which side of its stem grew longer?', options: ['The shady side', 'The sunny side', 'Both the same'], why: 'The shady side stretches more, and that tips the plant towards the light.' }}
       scene={
-        <svg viewBox="0 0 360 330" className="block h-auto w-full" role="img" aria-label={`A bean growing in a box with three glass shelves. The lamp is ${lamp < tip.x - 15 ? 'to the left' : lamp > tip.x + 15 ? 'to the right' : 'straight above'}.`}>
+        <>
+        <svg viewBox="0 0 360 330" className="block size-full cursor-grab touch-none" onPointerDown={drag} onPointerMove={drag} role="img" aria-label={`A bean growing in a box with three glass shelves. The lamp is ${lamp < tip.x - 15 ? 'to the left' : lamp > tip.x + 15 ? 'to the right' : 'straight above'}.`}>
           <rect width="360" height="330" className="fill-air-low" />
           <path d={`M${lamp} 26L${lamp - 74} 300H${lamp + 74}Z`} className="fill-sun" opacity="0.22" />
           <Sun x={lamp} y={24} r={13} />
@@ -77,19 +85,16 @@ export function LightLab(props: LabProps) {
               {[-1, 0, 1].map((n) => <rect key={n} x="2" y={n * (cell(-pull) * 0.62) - cell(-pull) * 0.28} width="13" height={cell(-pull) * 0.56} rx="3" className="fill-leaf-soft stroke-leaf-deep" strokeWidth="1.5" />)}
             </g>
           </g>
-          <text x="104" y="318" className="fill-ink text-[13px] font-bold">Stem cells up close</text>
         </svg>
+        <p className="pointer-events-none absolute right-2 bottom-0 m-0 text-sm leading-tight font-bold">Stem cells up close</p>
+        </>
       }
     >
-      <label className="flex flex-col gap-1 text-base font-bold">
-        Move the lamp
-        <input type="range" min={30} max={330} step={5} value={lamp} onChange={(e) => setLamp(Number(e.target.value))} className="h-11 w-full cursor-pointer accent-accent" />
-      </label>
-      <div className="flex flex-wrap gap-2">
-        {won ? null : <Button onClick={() => setGrowing(!growing)}>{growing ? 'Pause' : trail.length > 2 ? 'Keep growing' : 'Start growing'}</Button>}
+      <input type="range" aria-label="Move the lamp" min={30} max={330} step={5} value={lamp} onChange={(e) => setLamp(Number(e.target.value))} className="m-0 h-11 w-full cursor-pointer accent-accent" />
+      <div className="grid grid-cols-2 gap-2">
+        <Button disabled={won} onClick={() => setGrowing(!growing)}>{growing ? 'Pause' : trail.length > 2 && !won ? 'Keep growing' : 'Start growing'}</Button>
         <Button tone="plain" onClick={restart}>Plant a new bean</Button>
       </div>
-      <Report tone={won ? 'good' : stuck ? 'oops' : 'plain'}>{text}</Report>
     </LabFrame>
   );
 }

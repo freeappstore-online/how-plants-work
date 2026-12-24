@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Cloud, Drop, Leaf, Sky, Soil, Sun } from '../art/parts';
-import { useClock, useEased } from '../lib/motion';
-import { LabFrame, Pick, Report } from '../ui';
+import { useClock, useEased, useFlow } from '../lib/motion';
+import { Pick } from '../ui';
+import { LabFrame } from './LabFrame';
 import type { LabProps } from './types';
 
 type Light = 'night' | 'cloudy' | 'sunny';
@@ -16,17 +17,19 @@ export function waterLift(w: Weather): { speed: number; droops: boolean } {
 export function StemLab(props: LabProps) {
   const [weather, setWeather] = useState<Weather>({ light: 'cloudy', air: 'damp', wind: 'still', soil: 'wet' });
   const [won, setWon] = useState({ fast: false, droop: false });
+  const [touched, setTouched] = useState(false);
   const time = useClock();
   const { speed, droops } = waterLift(weather);
   const droop = useEased(droops ? 1 : 0, 2);
   const set = (change: Partial<Weather>) => {
     const next = { ...weather, ...change };
     const result = waterLift(next);
+    setTouched(true);
     setWeather(next);
     setWon({ fast: won.fast || result.speed === 100, droop: won.droop || result.droops });
   };
   const drops = Math.round(speed / 12);
-  const flow = (time * (0.08 + speed / 180)) % 1;
+  const flow = useFlow(0.08 + speed / 180);
   const leaves = [[86, 34], [128, 44], [170, 50]] as const;
 
   let text = `Water lift is at ${speed} out of 100.`;
@@ -40,8 +43,11 @@ export function StemLab(props: LabProps) {
     <LabFrame
       {...props}
       title="Water lift"
-      mission="Stems lift water with no pump at all. Change the weather to get top speed. Then find out how to make the plant droop."
-      found={won.fast && won.droop}
+      mission="Stems lift water with no pump. Change the weather to reach top speed, then make the plant droop."
+      ratio={360 / 330}
+      said={touched ? text : null}
+      tone={droops ? 'oops' : speed === 100 ? 'good' : 'plain'}
+      won={won.fast && won.droop}
       facts={[
         'Water escapes from tiny holes in the leaves. This is called transpiration.',
         'As water leaves the top, it pulls more water up the stem, like sucking on a straw.',
@@ -50,7 +56,7 @@ export function StemLab(props: LabProps) {
       ]}
       question={{ id: 'stem', ask: 'What pulls water up a stem?', options: ['Water leaving the leaves', 'A tiny heart in the roots', 'Worms pushing from below'], why: 'Each drop that leaves the top tugs the next ones up behind it.' }}
       scene={
-        <svg viewBox="0 0 360 330" className="block h-auto w-full" role="img" aria-label={`A plant with see-through stem. Water speed ${speed} out of 100.${droops ? ' The plant is drooping.' : ''}`}>
+        <svg viewBox="0 0 360 330" className="block size-full" role="img" aria-label={`A plant with see-through stem. Water speed ${speed} out of 100.${droops ? ' The plant is drooping.' : ''}`}>
           <Sky height={270} className={weather.light === 'night' ? 'fill-night' : weather.light === 'cloudy' ? 'fill-air-low' : 'fill-air'} />
           {weather.light === 'sunny' ? <Sun x={304} y={50} r={22} spin={time * 6} /> : null}
           {weather.light === 'night' ? <path d="M306 28a24 24 0 1 0 18 38a20 20 0 0 1-18-38" className="fill-moon" /> : null}
@@ -85,17 +91,16 @@ export function StemLab(props: LabProps) {
         </svg>
       }
     >
-      <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-base font-bold">
+      <ul className="m-0 flex list-none justify-around gap-2 p-0 text-[0.95rem] font-bold">
         <li className={won.fast ? 'text-success' : ''}>{won.fast ? 'Done: ' : 'To do: '}top speed</li>
         <li className={won.droop ? 'text-success' : ''}>{won.droop ? 'Done: ' : 'To do: '}make it droop</li>
       </ul>
-      <Pick label="Light" value={weather.light} options={[{ id: 'night', name: 'Night' }, { id: 'cloudy', name: 'Cloudy' }, { id: 'sunny', name: 'Sunny' }]} onPick={(light) => set({ light })} />
-      <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 min-[560px]:grid-cols-1 lg:grid-cols-2">
-        <Pick label="Air" value={weather.air} options={[{ id: 'damp', name: 'Damp' }, { id: 'dry', name: 'Dry' }]} onPick={(air) => set({ air })} />
+      <div className="flex flex-wrap gap-1.5">
+        <Pick label="Light" value={weather.light} options={[{ id: 'night', name: 'Night' }, { id: 'cloudy', name: 'Cloudy' }, { id: 'sunny', name: 'Sunny' }]} onPick={(light) => set({ light })} />
+        <Pick label="Soil" value={weather.soil} options={[{ id: 'wet', name: 'Damp soil' }, { id: 'dry', name: 'Dry soil' }]} onPick={(soil) => set({ soil })} />
+        <Pick label="Air" value={weather.air} options={[{ id: 'damp', name: 'Damp air' }, { id: 'dry', name: 'Dry air' }]} onPick={(air) => set({ air })} />
         <Pick label="Wind" value={weather.wind} options={[{ id: 'still', name: 'Still' }, { id: 'breezy', name: 'Breezy' }]} onPick={(wind) => set({ wind })} />
       </div>
-      <Pick label="Soil" value={weather.soil} options={[{ id: 'wet', name: 'Damp soil' }, { id: 'dry', name: 'Dried out soil' }]} onPick={(soil) => set({ soil })} />
-      <Report tone={droops ? 'oops' : speed === 100 ? 'good' : 'plain'}>{text}</Report>
     </LabFrame>
   );
 }

@@ -1,0 +1,17 @@
+export const WORDS: { word: string; say?: string; means: string }[] = [
+  { word: 'Adaptation', means: 'A feature that helps a living thing survive where it lives.' },
+  { word: 'Auxin', say: 'AWK-sin', means: 'A signal inside plants that tells cells to stretch.' },
+  { word: 'Carbon dioxide', say: 'KAR-bun dy-OX-ide', means: 'A gas in the air that leaves use to make sugar.' },
+  { word: 'Chlorophyll', say: 'KLOR-uh-fil', means: 'The green stuff in leaves that catches sunlight.' },
+  { word: 'Germination', say: 'jer-mi-NAY-shun', means: 'When a seed wakes up and starts to grow.' },
+  { word: 'Minerals', means: 'Tiny bits from rocks, mixed in soil water, that keep plants healthy.' },
+  { word: 'Nectar', means: 'Sweet juice in flowers that animals like to drink.' },
+  { word: 'Oxygen', means: 'A gas that leaves let out. People and animals breathe it in.' },
+  { word: 'Photosynthesis', say: 'foe-toe-SIN-thuh-sis', means: 'How leaves use light to turn water and carbon dioxide into sugar.' },
+  { word: 'Phototropism', say: 'foe-toe-TROPE-izm', means: 'Growing towards or away from light.' },
+  { word: 'Pollination', say: 'pol-uh-NAY-shun', means: 'When pollen reaches a flower of the same kind, so seeds can form.' },
+  { word: 'Spore', means: 'A tiny speck that ferns and mosses use instead of a seed.' },
+  { word: 'Stomata', say: 'stow-MAH-tuh', means: 'Tiny holes in leaves that let gases and water vapour in and out.' },
+  { word: 'Transpiration', say: 'tran-spi-RAY-shun', means: 'Water leaving a plant through its leaves.' },
+  { word: 'Xylem', say: 'ZY-lem', means: 'Thin tubes that carry water up from the roots.' },
+];

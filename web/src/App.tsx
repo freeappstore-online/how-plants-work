@@ -1,78 +1,67 @@
-import { type ReactNode, useEffect, useState } from "react";
-import { initApp } from "@freeappstore/sdk";
-import { type NavItem, PageHeader, Shell } from "@freeappstore/sdk/ui";
+import { initApp } from '@freeappstore/sdk';
+import { type NavItem, Shell } from '@freeappstore/sdk/ui';
+import { useEffect, useState } from 'react';
+import { LABS } from './data/labs';
+import { addTo, useProgress } from './lib/progress';
+import { Garden } from './screens/Garden';
+import { Learn } from './screens/Learn';
+import { Quiz } from './screens/Quiz';
+import { TryIt } from './screens/TryIt';
+import { Icon, ICONS } from './ui';
 
-// "how-plants-work" is replaced by the CLI scaffold or deployment flow with this app's id.
-export const fas = initApp({ appId: "how-plants-work" });
+export const fas = initApp({ appId: 'how-plants-work' });
 
-// The app's screens. Shell renders them as icon + word tabs with the current
-// screen highlighted: a bottom tab bar on phones and tablets (navPlacement="bottom",
-// below 1024px, where PageHeader titles hide visually), the topbar on computers.
-// The app's name shows in the 16px bottom bar of an installed app.
-// Add one entry per primary screen; `title` becomes the browser tab title.
-// Settings and About are not screens: they live behind the topbar's settings
-// button (Shell's built-in Settings page, `about` at its bottom).
-const NAV: NavItem[] = [
-  { label: "Home", href: "/", title: "how-plants-work", icon: <Icon d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" /> },
-  { label: "List", href: "/list", title: "List — how-plants-work", icon: <Icon d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /> },
-  { label: "Stats", href: "/stats", title: "Stats — how-plants-work", icon: <Icon d="M4 20V10M10 20V4M16 20v-7M22 20H2" /> },
+const nav: NavItem[] = [
+  { label: 'Learn', href: '/', title: 'How plants work', icon: <Icon d={ICONS.learn} /> },
+  { label: 'Garden', href: '/garden', title: 'Garden', icon: <Icon d={ICONS.garden} /> },
+  { label: 'Quiz', href: '/quiz', title: 'Quiz', icon: <Icon d={ICONS.quiz} /> },
+  { label: 'Try it', href: '/try', title: 'Try it at home', icon: <Icon d={ICONS.tryIt} /> },
 ];
 
-// The component for each NAV href. Unknown paths show Home.
-const SCREENS: Record<string, () => ReactNode> = { "/": Home, "/list": List, "/stats": Stats };
-
 export default function App() {
-  const [path, setPath] = useState(() => window.location.pathname);
-
-  // Keep the screen in step with the browser's back and forward buttons.
+  const [path, setPath] = useState(location.pathname);
+  const { value, saving } = useProgress();
   useEffect(() => {
-    const sync = () => setPath(window.location.pathname);
-    window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
+    const sync = () => setPath(location.pathname);
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
   }, []);
-
-  // Nav clicks switch screens without a page load. Shell scrolls to the top
-  // and moves focus to the new screen's PageHeader.
-  const navigate = (href: string) => {
-    window.history.pushState(null, "", href);
-    setPath(window.location.pathname);
+  const go = (href: string) => {
+    history.pushState(null, '', href);
+    setPath(location.pathname);
   };
 
-  const Screen = SCREENS[path] ?? Home;
+  const index = LABS.findIndex((lab) => path === `/lab/${lab.id}`);
+  const lab = LABS[index];
+  useEffect(() => {
+    if (lab) document.title = `${lab.name} | How Plants Work`;
+  }, [lab]);
+  const following = lab && (LABS.slice(index + 1).find((l) => !value.labs.includes(l.id)) ?? LABS.find((l) => l.id !== lab.id && !value.labs.includes(l.id)));
 
-  // No account: the topbar's settings icon opens Settings (your preferences, theme,
-  // text size, install, About). Declare preferences with the settings prop and read
-  // them with useSetting(key). Add signIn only when a feature needs an account.
-  // The 16px bottom bar shows the app's name with "Install app" (worded per
-  // device) in a browser tab, and with the app's address once installed.
   return (
-    <Shell app={fas} appName={"how-plants-work"} nav={NAV} navPlacement="bottom" onNavigate={navigate} about={ABOUT}>
-      <div className="mx-auto w-full max-w-3xl p-4 sm:p-8">
-        <Screen />
-      </div>
+    <Shell
+      app={fas}
+      appName="How Plants Work"
+      nav={nav}
+      navPlacement="bottom"
+      onNavigate={go}
+      headerActions={lab ? (
+        <button type="button" onClick={() => go('/')} className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-xl border-0 bg-transparent px-2 text-base font-bold text-accent">
+          <Icon d={ICONS.back} className="size-5" /> Back to the plant
+        </button>
+      ) : undefined}
+      about="Hands-on lessons about how plants live, for children of about 7 to 11. No account, no adverts and no tracking. Progress stays on this device."
+    >
+      {!saving ? <p role="status" className="m-0 bg-warning-soft px-4 py-2 text-center text-base">Your progress is not being saved on this device, but you can still play.</p> : null}
+      {lab ? (
+        <lab.Screen
+          key={lab.id}
+          done={value.labs.includes(lab.id)}
+          onDone={() => addTo('labs', lab.id)}
+          onNext={() => go(following ? `/lab/${following.id}` : '/')}
+          nextName={following ? `Next: ${following.name}` : 'See your flower'}
+        />
+      ) : path === '/garden' ? <Garden /> : path === '/quiz' ? <Quiz go={go} /> : path === '/try' ? <TryIt /> : <Learn go={go} />}
     </Shell>
   );
-}
-
-const ABOUT = "how-plants-work is a free app on FreeAppStore.";
-
-// A 20px stroke icon for a nav item. Decorative: the label names the screen.
-function Icon({ d }: { d: string }) {
-  return (
-    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d={d} />
-    </svg>
-  );
-}
-
-function Home() {
-  return <PageHeader title={"Welcome to how-plants-work"} description="Edit web/src/App.tsx to get started." />;
-}
-
-function List() {
-  return <PageHeader title="List" description="A sample screen. Replace it with one of your app's screens, or remove it from NAV." />;
-}
-
-function Stats() {
-  return <PageHeader title="Stats" description="A sample screen. Replace it with one of your app's screens, or remove it from NAV." />;
 }

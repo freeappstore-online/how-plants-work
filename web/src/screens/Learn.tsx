@@ -51,7 +51,8 @@ export function Learn({ go }: { go: (href: string) => void }) {
     <div className="mx-auto w-full max-w-6xl px-3 py-3 sm:px-6 lg:py-6">
       <PageHeader title="How plants work" />
       <div className="grid gap-5 min-[560px]:grid-cols-2 lg:gap-8">
-        <div className="min-[560px]:sticky min-[560px]:top-[61px] min-[560px]:self-start">
+        {/* Stays in view beside the list, unless the screen is too short to show all of it. */}
+        <div className="min-[560px]:self-start min-[560px]:[@media(min-height:560px)]:sticky min-[560px]:top-[61px]">
           <div className="relative overflow-hidden rounded-2xl border-2 border-line">
             <BigPlant finished={finished} />
             {LABS.map((lab, i) => {
